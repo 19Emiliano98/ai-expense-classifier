@@ -1,5 +1,7 @@
 # AI Expense Classifier
 
+**🇬🇧 English** | [🇪🇸 Español](README.es.md)
+
 [![CI](https://github.com/19Emiliano98/ai-expense-classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/19Emiliano98/ai-expense-classifier/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1)
