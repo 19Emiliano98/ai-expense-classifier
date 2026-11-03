@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ExpenseClassifier.Api/ExpenseClassifier.Api.csproj" />
+    <Project Path="src/ExpenseClassifier.Application/ExpenseClassifier.Application.csproj" />
+    <Project Path="src/ExpenseClassifier.Domain/ExpenseClassifier.Domain.csproj" />
+    <Project Path="src/ExpenseClassifier.Infrastructure/ExpenseClassifier.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ExpenseClassifier.IntegrationTests/ExpenseClassifier.IntegrationTests.csproj" />
+    <Project Path="tests/ExpenseClassifier.UnitTests/ExpenseClassifier.UnitTests.csproj" />
+  </Folder>
+</Solution>

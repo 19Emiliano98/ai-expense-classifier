@@ -1,0 +1,66 @@
+name: ai-expense-classifier
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/ExpenseClassifier.Api/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__ConnectionString: Server=mysql;Port=3306;Database=expense_classifier;User=expense_app;Password=${MYSQL_PASSWORD:-expense_app};AllowPublicKeyRetrieval=True
+      Database__ApplyMigrationsOnStartup: "true"
+      Ai__Provider: Ollama
+      Ai__Model: ${OLLAMA_MODEL:-llama3.2}
+      Ai__Endpoint: http://ollama:11434
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ollama-model:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: expense_classifier
+      MYSQL_USER: expense_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-expense_app}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ollama-model:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    command: ["pull", "${OLLAMA_MODEL:-llama3.2}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  mysql-data:
+  ollama-data:

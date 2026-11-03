@@ -1,0 +1,8 @@
+Date,Description,Amount
+2026-09-01,Weekly groceries,54.20
+2026-13-01,Invalid month,10.00
+2026-09-03,,15.00
+2026-09-04,Uber ride,abc
+2026-09-05,Refund from store,-20.00
+2099-01-01,Future dated expense,30.00
+2026-09-07,Pharmacy,12.75

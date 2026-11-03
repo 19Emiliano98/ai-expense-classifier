@@ -1,0 +1,36 @@
+@baseUrl = http://localhost:5080
+@expenseId = 00000000-0000-0000-0000-000000000000
+
+### Import the sample CSV
+POST {{baseUrl}}/api/expenses/import
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="expenses.csv"
+Content-Type: text/csv
+
+< ../../samples/expenses.csv
+--boundary--
+
+### List expenses
+GET {{baseUrl}}/api/expenses?page=1&pageSize=10&category=Food&from=2026-09-01&to=2026-09-30
+
+### Summary per category
+GET {{baseUrl}}/api/expenses/summary
+
+### Fix a category manually
+PUT {{baseUrl}}/api/expenses/{{expenseId}}/category
+Content-Type: application/json
+
+{
+  "category": "Health"
+}
+
+### Export to Excel
+GET {{baseUrl}}/api/expenses/export
+
+### Categories
+GET {{baseUrl}}/api/categories
+
+### Health
+GET {{baseUrl}}/health
