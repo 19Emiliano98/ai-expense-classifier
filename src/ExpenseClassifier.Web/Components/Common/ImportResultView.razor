@@ -1,0 +1,71 @@
+<section class="stats-grid">
+    <StatCard Label="Rows read" Value="@Display.Count(Result.TotalRows)" />
+    <StatCard Label="Imported" Value="@Display.Count(Result.ImportedCount)" Tone="StatTone.Success" />
+    <StatCard Label="Classified by AI" Value="@Display.Count(Result.ClassifiedByAiCount)" Tone="StatTone.Accent" />
+    <StatCard Label="Uncategorized" Value="@Display.Count(Result.UncategorizedCount)" Tone="StatTone.Warning"
+              Hint="The AI could not classify them" />
+    <StatCard Label="Rejected rows" Value="@Display.Count(Result.FailedCount)" Tone="StatTone.Danger" />
+</section>
+
+@if (Result.FailedRows.Count > 0)
+{
+    <section class="card">
+        <h2>Rejected rows</h2>
+        <p class="muted">These rows were skipped. The rest of the file was imported normally.</p>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th class="col-narrow">Row</th>
+                    <th>Problems</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Result.FailedRows)
+                {
+                    <tr>
+                        <td class="col-narrow">@row.RowNumber</td>
+                        <td>@string.Join(" ", row.Errors)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+
+@if (Result.Expenses.Count > 0)
+{
+    <section class="card">
+        <div class="card-header">
+            <h2>AI classification</h2>
+            <a class="btn btn-ghost" href="expenses">Review and correct →</a>
+        </div>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th class="col-date">Date</th>
+                    <th>Description</th>
+                    <th class="col-amount">Amount</th>
+                    <th>Category</th>
+                    <th>Source</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var expense in Result.Expenses)
+                {
+                    <tr>
+                        <td class="col-date">@Display.Date(expense.Date)</td>
+                        <td>@expense.Description</td>
+                        <td class="col-amount">@Display.Amount(expense.Amount)</td>
+                        <td><CategoryBadge Category="@expense.Category" /></td>
+                        <td><SourceBadge Source="expense.ClassificationSource" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ImportResult Result { get; set; } = null!;
+}

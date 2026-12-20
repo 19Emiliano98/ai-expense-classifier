@@ -1,0 +1,50 @@
+<form class="filter-bar" @onsubmit="ApplyAsync" @onsubmit:preventDefault>
+    @if (Categories is not null)
+    {
+        <label>
+            <span>Category</span>
+            <select @bind="_category">
+                <option value="">All categories</option>
+                @foreach (var category in Categories)
+                {
+                    <option value="@category.Name">@category.Name</option>
+                }
+            </select>
+        </label>
+    }
+    <label>
+        <span>From</span>
+        <input type="date" @bind="_from" />
+    </label>
+    <label>
+        <span>To</span>
+        <input type="date" @bind="_to" />
+    </label>
+    <div class="filter-actions">
+        <button type="submit" class="btn btn-secondary">Apply</button>
+        <button type="button" class="btn btn-ghost" @onclick="ResetAsync">Reset</button>
+    </div>
+</form>
+
+@code {
+    private string? _category;
+    private DateOnly? _from;
+    private DateOnly? _to;
+
+    [Parameter]
+    public IReadOnlyList<Category>? Categories { get; set; }
+
+    [Parameter]
+    public EventCallback<ExpenseFilter> OnApply { get; set; }
+
+    private Task ApplyAsync() =>
+        OnApply.InvokeAsync(new ExpenseFilter(string.IsNullOrEmpty(_category) ? null : _category, _from, _to));
+
+    private Task ResetAsync()
+    {
+        _category = null;
+        _from = null;
+        _to = null;
+        return OnApply.InvokeAsync(ExpenseFilter.None);
+    }
+}

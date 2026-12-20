@@ -1,0 +1,82 @@
+@page "/"
+@inherits ApiComponentBase
+
+<PageTitle>Dashboard · Expense Classifier</PageTitle>
+
+<PageHeader Title="Dashboard" Subtitle="Where the money goes, by category.">
+    <Actions>
+        <ExcelDownloadButton Filter="_filter" />
+    </Actions>
+</PageHeader>
+
+<FilterBar OnApply="ApplyFilterAsync" />
+
+<ErrorBanner Error="Error" />
+
+@if (_summary is null)
+{
+    @if (IsBusy)
+    {
+        <LoadingPanel Message="Loading summary..." />
+    }
+}
+else if (_summary.ExpenseCount == 0)
+{
+    <div class="empty-state card">
+        <h2>No expenses yet</h2>
+        <p>Import a CSV file and the AI will classify every expense for you.</p>
+        <a class="btn btn-primary" href="import">Import a CSV</a>
+    </div>
+}
+else
+{
+    <section class="stats-grid">
+        <StatCard Label="Total spent" Value="@Display.Amount(_summary.TotalAmount)" Tone="StatTone.Accent" />
+        <StatCard Label="Expenses" Value="@Display.Count(_summary.ExpenseCount)" />
+        <StatCard Label="Categories" Value="@Display.Count(_summary.Categories.Count)" />
+        <StatCard Label="Top category" Value="@_summary.Categories[0].Category"
+                  Hint="@($"{Display.Percent(_summary.Categories[0].Share)} of the total")" />
+    </section>
+
+    <section class="card">
+        <h2>Spending by category</h2>
+        <ul class="breakdown">
+            @foreach (var category in _summary.Categories)
+            {
+                <li class="breakdown-row">
+                    <div class="breakdown-label">
+                        <CategoryBadge Category="@category.Category" />
+                        <span class="muted">@Display.Count(category.ExpenseCount) expenses</span>
+                    </div>
+                    <div class="breakdown-bar" aria-hidden="true">
+                        <span class="breakdown-fill @CategoryStyle.CssClassFor(category.Category)"
+                              style="width: @BarWidth(category.Share)"></span>
+                    </div>
+                    <div class="breakdown-values">
+                        <strong>@Display.Amount(category.TotalAmount)</strong>
+                        <span class="muted">@Display.Percent(category.Share)</span>
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private ExpenseFilter _filter = ExpenseFilter.None;
+    private ExpenseSummary? _summary;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task ApplyFilterAsync(ExpenseFilter filter)
+    {
+        _filter = filter;
+        return LoadAsync();
+    }
+
+    private Task LoadAsync() => RunAsync(async cancellationToken =>
+        _summary = await Api.GetSummaryAsync(_filter, cancellationToken));
+
+    private static string BarWidth(decimal share) =>
+        (Math.Max(share, 0.01m) * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

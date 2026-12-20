@@ -1,0 +1,21 @@
+@if (TotalPages > 1)
+{
+    <nav class="pager" aria-label="Pagination">
+        <button type="button" class="btn btn-ghost" disabled="@(Page <= 1)" @onclick="() => GoToAsync(Page - 1)">← Previous</button>
+        <span class="pager-status">Page @Page of @TotalPages</span>
+        <button type="button" class="btn btn-ghost" disabled="@(Page >= TotalPages)" @onclick="() => GoToAsync(Page + 1)">Next →</button>
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int Page { get; set; }
+
+    [Parameter, EditorRequired]
+    public int TotalPages { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnPageChanged { get; set; }
+
+    private Task GoToAsync(int page) => OnPageChanged.InvokeAsync(page);
+}

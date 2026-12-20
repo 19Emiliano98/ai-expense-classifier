@@ -6,9 +6,13 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1)
 
-Una Web API en .NET 10 que importa gastos bancarios desde un archivo CSV, **clasifica cada gasto con un modelo de lenguaje (LLM)**, guarda los resultados en MySQL y exporta un reporte de Excel con un resumen por categoría.
+Una aplicación en .NET 10 que importa gastos bancarios desde un archivo CSV, **clasifica cada gasto con un modelo de lenguaje (LLM)**, guarda los resultados en MySQL y exporta un reporte de Excel con un resumen por categoría. Incluye una **API REST (controllers de ASP.NET Core MVC)** y una **interfaz web en Blazor** para subir archivos, revisar lo que decidió la IA y corregirlo.
 
-Es un proyecto de portfolio enfocado en buenas prácticas de ingeniería: Clean Architecture, SOLID, una integración con IA independiente del proveedor, manejo de errores resiliente, tests automatizados (unitarios y de integración contra una base MySQL real), Docker y CI.
+Es un proyecto de portfolio enfocado en buenas prácticas de ingeniería: Clean Architecture, SOLID, una integración con IA independiente del proveedor, manejo de errores resiliente, tests automatizados (unitarios, de componentes y de integración contra una base MySQL real), Docker y CI.
+
+> **▶ ¿Querés probarlo?** Seguí la **[guía de demo paso a paso](docs/DEMO.es.md)**: corre en tu propia computadora, gratis, con un solo comando. No hace falta saber programar ni tener API keys.
+
+![Dashboard](docs/images/dashboard.jpg)
 
 ---
 
@@ -39,9 +43,19 @@ Esta API deja que un LLM haga la categorización:
 2. Cada fila se valida; las filas inválidas se informan sin cortar la importación.
 3. Los gastos válidos se envían al LLM **en lotes** y se les asigna una de las categorías configuradas.
 4. Si el modelo falla o responde algo inválido, el gasto se guarda como `Uncategorized` en lugar de romper la importación.
-5. Podés consultar, corregir y exportar los resultados a Excel.
+5. Podés revisar, corregir y exportar los resultados a Excel, desde la interfaz web o desde la API.
 
 ## Funcionalidades
+
+### Interfaz web (Blazor)
+
+| Página | Qué podés hacer |
+| --- | --- |
+| **Dashboard** (`/`) | Total gastado, cantidad de gastos, categoría principal y el desglose del gasto por categoría, con filtro por fechas. Exportación a Excel. |
+| **Import CSV** (`/import`) | Subir un archivo y ver, fila por fila, la categoría que asignó la IA, además de las filas rechazadas y el motivo. |
+| **Expenses** (`/expenses`) | Listado paginado con filtros por categoría y fechas. Cambiar cualquier categoría desde la misma tabla: la corrección se guarda y queda marcada como `Manual`. Exportación a Excel. |
+
+### API REST
 
 | Funcionalidad | Endpoint |
 | --- | --- |
@@ -65,17 +79,20 @@ Puntos destacados:
 
 ## Demo
 
-> 📸 **Espacio para capturas / GIF**: agregá tus imágenes en `docs/images/` y referencialas acá.
+**Importación:** cada fila válida la clasifica la IA; las filas inválidas se informan con el motivo y no cortan la importación.
 
-<!-- ![Demo de importación y clasificación](docs/images/demo.gif) -->
-<!-- ![Exportación a Excel](docs/images/excel-export.png) -->
-<!-- ![Referencia de la API en Scalar](docs/images/scalar.png) -->
+![Resultado de la importación](docs/images/import.jpg)
+
+**Gastos:** revisá las decisiones de la IA y corregilas desde la tabla. Las correcciones quedan marcadas como `Manual` y la IA nunca las pisa.
+
+![Gastos](docs/images/expenses.jpg)
 
 ## Stack tecnológico
 
 | Área | Tecnología |
 | --- | --- |
-| Runtime | .NET 10, C# (última versión), ASP.NET Core Minimal APIs |
+| Runtime | .NET 10, C# (última versión), controllers de ASP.NET Core MVC (API REST) |
+| Interfaz de usuario | Blazor Web App (Interactive Server), CSS propio, `HttpClient` tipado hacia la API |
 | IA | Microsoft.Extensions.AI (`IChatClient`), OllamaSharp, SDK de OpenAI para .NET |
 | Modelo por defecto | `llama3.2` corriendo en Ollama |
 | Persistencia | EF Core 10, MySql.EntityFrameworkCore (proveedor oficial de Oracle), MySQL 8.4, nombres en snake_case |
@@ -83,7 +100,7 @@ Puntos destacados:
 | Excel | ClosedXML |
 | Logging | Serilog |
 | Documentación de la API | OpenAPI (Microsoft.AspNetCore.OpenApi) + Scalar |
-| Testing | NUnit, NSubstitute, WebApplicationFactory, Testcontainers |
+| Testing | NUnit, NSubstitute, bUnit, WebApplicationFactory, Testcontainers |
 | DevOps | Docker (multi-stage), Docker Compose, GitHub Actions |
 | Calidad de compilación | Central Package Management, `TreatWarningsAsErrors`, analizadores de .NET, `.editorconfig` |
 
@@ -93,12 +110,21 @@ La solución sigue **Clean Architecture**: las dependencias siempre apuntan haci
 
 ```mermaid
 flowchart LR
+    user([Navegador]) --> web
     client([Cliente HTTP]) --> api
 
+    subgraph web [ExpenseClassifier.Web]
+        pages[Páginas Blazor<br/>Dashboard · Import · Expenses]
+        apiclient[HttpClient tipado]
+    end
+
     subgraph api [ExpenseClassifier.Api]
-        endpoints[Endpoints Minimal API]
+        endpoints[Controllers MVC]
         errors[IExceptionHandler + ProblemDetails]
     end
+
+    pages --> apiclient
+    apiclient -- REST / JSON --> endpoints
 
     subgraph app [ExpenseClassifier.Application]
         usecases[Casos de uso<br/>Importar · Consultar · Resumen · Corregir · Exportar]
@@ -153,8 +179,10 @@ sequenceDiagram
 | `ExpenseClassifier.Domain` | Entidades (`Expense`, `Category`), invariantes y reglas de dominio | nada |
 | `ExpenseClassifier.Application` | Casos de uso, puertos (interfaces), DTOs, validación, atributos de Excel | Domain |
 | `ExpenseClassifier.Infrastructure` | EF Core, lectura de CSV, cliente de IA, generación de Excel, opciones | Application |
-| `ExpenseClassifier.Api` | Endpoints HTTP, manejo de errores, OpenAPI, logging, health checks | Application, Infrastructure |
-| `ExpenseClassifier.UnitTests` | Dominio, casos de uso, parser, generador de Excel, clasificador | todos los proyectos de `src` |
+| `ExpenseClassifier.Api` | API REST con controllers MVC, manejo de errores, OpenAPI, logging, health checks | Application, Infrastructure |
+| `ExpenseClassifier.Web` | Interfaz de usuario en Blazor; se comunica con la API solo por HTTP | nada (el contrato de la API) |
+| `ExpenseClassifier.UnitTests` | Dominio, casos de uso, parser, generador de Excel, clasificador | todos los proyectos del back-end en `src` |
+| `ExpenseClassifier.Web.Tests` | Componentes y páginas de Blazor (bUnit), cliente de la API | Web |
 | `ExpenseClassifier.IntegrationTests` | Tests HTTP de punta a punta contra un contenedor MySQL real | Api |
 
 ## Cómo empezar
@@ -174,18 +202,23 @@ Esto inicia:
 
 | Servicio | Descripción | Puerto |
 | --- | --- | --- |
-| `api` | La Web API (aplica las migraciones de EF Core al iniciar) | `8080` |
+| `web` | La interfaz de usuario en Blazor | `8081` |
+| `api` | La API REST (aplica las migraciones de EF Core al iniciar) | `8080` |
 | `mysql` | MySQL 8.4 (publicado en el puerto `3307` del host para no chocar con un MySQL local) | `3307` |
 | `ollama` | Servidor local del LLM | `11434` |
-| `ollama-model` | Tarea única que descarga `llama3.2` antes de que arranque la API | – |
+| `ollama-model` | Tarea única que descarga `llama3.2` si todavía no está instalado (después funciona sin internet) | – |
 
 > El primer arranque descarga el modelo (~2 GB), así que puede tardar unos minutos. Después queda guardado en un volumen de Docker.
 
-Abrí **http://localhost:8080/scalar** para explorar la API e importá el archivo de ejemplo:
+Abrí **http://localhost:8081** para usar la aplicación: entrá a **Import CSV** y subí [`samples/expenses.csv`](samples/expenses.csv). La referencia de la API está en **http://localhost:8080/scalar**, y la misma importación funciona desde la línea de comandos:
 
 ```bash
 curl -F "file=@samples/expenses.csv" http://localhost:8080/api/expenses/import
 ```
+
+### Correr desde Visual Studio
+
+Abrí `ExpenseClassifier.slnx` (la solución, no la carpeta) y elegí el perfil de inicio **API + Web** al lado del botón ▶: arranca los dos proyectos. La API escucha en `http://localhost:5080` y la interfaz en `http://localhost:5090`. MySQL y Ollama pueden correr en Docker con `docker compose up -d mysql ollama ollama-model` (ver la cadena de conexión más abajo).
 
 ### Correr la API localmente con `dotnet run`
 
@@ -204,7 +237,11 @@ ollama pull llama3.2
 dotnet run --project src/ExpenseClassifier.Api
 ```
 
-La API escucha en `http://localhost:5080` (interfaz de Scalar en `/scalar`).
+La API escucha en `http://localhost:5080` (interfaz de Scalar en `/scalar`). Iniciá la interfaz en otra terminal; toma la dirección de la API de `Api:BaseUrl`:
+
+```bash
+dotnet run --project src/ExpenseClassifier.Web
+```
 
 Para usar otro servidor MySQL, sobrescribí la cadena de conexión con user secrets en lugar de editar `appsettings.Development.json`:
 
@@ -237,6 +274,8 @@ Toda la configuración usa el patrón Options y se valida al iniciar (`ValidateO
 | `Ai:BatchSize` | `20` | Gastos enviados al modelo por cada pedido |
 | `Ai:RequestTimeout` | `00:02:00` | Tiempo máximo por lote; si se agota, el lote pasa a `Uncategorized` |
 | `Import:MaxFileSizeBytes` | `5242880` | Tamaño máximo del CSV (5 MB) |
+| `Api:BaseUrl` (interfaz web) | `http://localhost:5080/` | Dirección de la API REST que usa la interfaz en Blazor |
+| `Api:Timeout` (interfaz web) | `00:05:00` | Espera máxima para una llamada a la API; las importaciones pueden tardar con un modelo local |
 
 Las variables de entorno usan doble guion bajo, por ejemplo `Ai__Provider=OpenAI`.
 
@@ -407,6 +446,7 @@ dotnet test ExpenseClassifier.slnx
 | Suite | Qué cubre | Requisitos |
 | --- | --- | --- |
 | `ExpenseClassifier.UnitTests` | Reglas de dominio, casos de uso (mocks con NSubstitute), parser de CSV, exportador genérico de Excel, clasificador LLM con un `IChatClient` simulado (respuestas válidas, inválidas, parciales, timeouts y fallas), validación de opciones | ninguno |
+| `ExpenseClassifier.Web.Tests` | Páginas y componentes de Blazor renderizados con bUnit contra una API simulada (resultado de la importación, corrección en la tabla, filtros, errores), y el cliente tipado de la API contra un handler HTTP falso | ninguno |
 | `ExpenseClassifier.IntegrationTests` | Pipeline HTTP completo con `WebApplicationFactory`, MySQL 8.4 real con Testcontainers, migraciones, Problem Details, archivo Excel generado. La IA se reemplaza por un `IChatClient` falso y determinístico | Docker en ejecución |
 
 Ejecutar solo los tests unitarios:
@@ -415,7 +455,7 @@ Ejecutar solo los tests unitarios:
 dotnet test tests/ExpenseClassifier.UnitTests
 ```
 
-El pipeline de GitHub Actions (`.github/workflows/ci.yml`) restaura, compila (con advertencias tratadas como errores), ejecuta ambas suites con cobertura en cada push y pull request, y construye la imagen de Docker.
+El pipeline de GitHub Actions (`.github/workflows/ci.yml`) restaura, compila (con advertencias tratadas como errores), ejecuta las tres suites con cobertura en cada push y pull request, y construye las imágenes de Docker de la API y de la interfaz web.
 
 ## Decisiones de diseño
 
@@ -481,9 +521,14 @@ Puntos de diseño:
 - **Celdas tipadas**: un pequeño conversor transforma `DateOnly`, `DateTimeOffset`, enums, números y nulos en valores nativos de Excel, así que ordenar y usar fórmulas funciona en el archivo generado.
 - **Builder fluido y diferido**: `AddSheet<T>` valida el tipo de inmediato (falla rápido) pero no escribe nada hasta `Build()`, que crea, llena y libera el `XLWorkbook` en un único lugar. Los nombres de hoja se ajustan a las reglas de Excel (31 caracteres, sin `[]:*?/\`) y se evitan duplicados.
 
-### Otras decisiones
+### Presentación: controllers MVC y una interfaz en Blazor
 
-- **Minimal APIs con `TypedResults`** mantienen los endpoints finos y hacen precisa la metadata de OpenAPI.
+- **La API REST usa controllers de ASP.NET Core MVC** (`ExpensesController`, `CategoriesController`) con `[ApiController]`: rutas por atributos, validación automática del modelo y metadata `ProducesResponseType` para OpenAPI. Cada acción recibe su caso de uso con `[FromServices]`, así que los controllers quedan finos y sin lógica propia. Como el resto de la solución sigue Clean Architecture, pasar de Minimal APIs a controllers solo tocó el proyecto `Api`, y los tests de integración pasaron sin cambios.
+- **La interfaz es una Blazor Web App (Interactive Server)** en su propio proyecto. Nunca referencia los ensamblados del back-end: consume la API REST pública mediante un `HttpClient` tipado (`IExpenseApiClient`) con sus propios modelos, exactamente como lo haría un tercero. La interfaz se puede desplegar, escalar o reemplazar de forma independiente, y demuestra que el contrato de la API alcanza para construir sobre él.
+- **Los errores le llegan al usuario**: el cliente convierte las respuestas `ProblemDetails` en mensajes legibles (incluyendo cada error de validación), y un pequeño `ApiComponentBase` centraliza el estado de carga, la cancelación y el manejo de errores de todas las páginas.
+- **Los componentes se prueban con bUnit**, renderizando las páginas reales contra un cliente de la API simulado.
+
+### Otras decisiones
 - **Excepciones a Problem Details**: los casos de uso lanzan excepciones con significado (`RequestValidationException`, `NotFoundException`, `InvalidImportFileException`, `DomainException`); `ApplicationExceptionHandler` las traduce a `400/404/422`, y `UnhandledExceptionHandler` registra cualquier otra y devuelve un `500` genérico.
 - **Patrón Options con validación** (`DataAnnotations` + un `IValidateOptions<AiOptions>` propio) para que una configuración de proveedor inválida frene la app al iniciar y no en el primer pedido.
 - **`TimeProvider`** se inyecta para tener fechas testeables, y los IDs son `Guid.CreateVersion7` ordenados por tiempo, más eficientes para los índices.
@@ -496,6 +541,7 @@ Puntos de diseño:
 ```text
 .
 ├── .github/workflows/ci.yml
+├── docs/images/                     # Capturas usadas en este README
 ├── samples/                         # Archivos CSV de ejemplo
 ├── scripts/mysql/                   # Creación de la base y el usuario locales
 ├── src/
@@ -506,12 +552,19 @@ Puntos de diseño:
 │   │   ├── Excel/
 │   │   ├── Import/
 │   │   └── Persistence/ (DbContext, configuraciones, repositorios, migraciones)
-│   └── ExpenseClassifier.Api/             # Endpoints, manejo de errores, Dockerfile
+│   ├── ExpenseClassifier.Api/             # Controllers MVC, manejo de errores, Dockerfile
+│   └── ExpenseClassifier.Web/             # Interfaz Blazor, cliente tipado de la API, Dockerfile
+│       ├── Api/ (IExpenseApiClient, modelos del cliente, manejo de ProblemDetails)
+│       ├── Components/ (layout, páginas, componentes reutilizables)
+│       └── wwwroot/ (estilos, scripts)
 ├── tests/
 │   ├── ExpenseClassifier.UnitTests/
+│   ├── ExpenseClassifier.Web.Tests/
 │   └── ExpenseClassifier.IntegrationTests/
 ├── docker-compose.yml
 ├── docker-compose.openai.yml
+├── ExpenseClassifier.slnx
+├── ExpenseClassifier.slnLaunch        # Perfil de Visual Studio que inicia API + Web
 ├── Directory.Build.props
 └── Directory.Packages.props
 ```

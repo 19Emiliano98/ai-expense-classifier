@@ -1,0 +1,20 @@
+@if (Error is not null)
+{
+    <div class="alert alert-error" role="alert">
+        <strong>@Error.Message</strong>
+        @if (Error.Details.Count > 0)
+        {
+            <ul>
+                @foreach (var detail in Error.Details)
+                {
+                    <li>@detail</li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public ApiError? Error { get; set; }
+}

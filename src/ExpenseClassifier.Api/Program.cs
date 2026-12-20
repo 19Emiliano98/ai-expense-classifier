@@ -1,5 +1,4 @@
 using ExpenseClassifier.Api;
-using ExpenseClassifier.Api.Endpoints;
 using ExpenseClassifier.Application;
 using ExpenseClassifier.Infrastructure;
 using ExpenseClassifier.Infrastructure.Persistence;
@@ -25,8 +24,7 @@ app.UseSerilogRequestLogging();
 
 app.MapApiDocumentation();
 app.MapApiHealthChecks();
-app.MapExpenseEndpoints();
-app.MapCategoryEndpoints();
+app.MapControllers();
 
 await app.Services.InitializeDatabaseAsync();
 await app.RunAsync();

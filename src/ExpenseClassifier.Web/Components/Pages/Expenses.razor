@@ -1,0 +1,118 @@
+@page "/expenses"
+@inherits ApiComponentBase
+
+<PageTitle>Expenses · Expense Classifier</PageTitle>
+
+<PageHeader Title="Expenses" Subtitle="Review the categories assigned by the AI and correct them when needed.">
+    <Actions>
+        <ExcelDownloadButton Filter="_query.Filter" />
+    </Actions>
+</PageHeader>
+
+<FilterBar Categories="_categories" OnApply="ApplyFilterAsync" />
+
+<ErrorBanner Error="Error" />
+
+@if (_notice is not null)
+{
+    <div class="alert alert-success" role="status">@_notice</div>
+}
+
+@if (_page is null)
+{
+    @if (IsBusy)
+    {
+        <LoadingPanel Message="Loading expenses..." />
+    }
+}
+else if (_page.Items.Count == 0)
+{
+    <div class="empty-state card">
+        <p>No expenses match the current filters.</p>
+        <a class="btn btn-primary" href="import">Import a CSV</a>
+    </div>
+}
+else
+{
+    <section class="card">
+        <p class="muted">@Display.Count(_page.TotalCount) expenses</p>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th class="col-date">Date</th>
+                    <th>Description</th>
+                    <th class="col-amount">Amount</th>
+                    <th>Category</th>
+                    <th>Source</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var expense in _page.Items)
+                {
+                    <tr>
+                        <td class="col-date">@Display.Date(expense.Date)</td>
+                        <td>@expense.Description</td>
+                        <td class="col-amount">@Display.Amount(expense.Amount)</td>
+                        <td>
+                            <select class="category-select @CategoryStyle.CssClassFor(expense.Category)"
+                                    aria-label="Category for @expense.Description"
+                                    value="@expense.Category"
+                                    disabled="@IsBusy"
+                                    @onchange="args => ChangeCategoryAsync(expense, args.Value?.ToString())">
+                                @foreach (var category in _categories)
+                                {
+                                    <option value="@category.Name">@category.Name</option>
+                                }
+                            </select>
+                        </td>
+                        <td><SourceBadge Source="expense.ClassificationSource" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <Pager Page="_page.Page" TotalPages="_page.TotalPages" OnPageChanged="GoToPageAsync" />
+    </section>
+}
+
+@code {
+    private ExpenseQuery _query = new(ExpenseFilter.None);
+    private IReadOnlyList<Category> _categories = [];
+    private PagedResult<Expense>? _page;
+    private string? _notice;
+
+    protected override Task OnInitializedAsync() => RunAsync(async cancellationToken =>
+    {
+        _categories = await Api.GetCategoriesAsync(cancellationToken);
+        _page = await Api.GetExpensesAsync(_query, cancellationToken);
+    });
+
+    private Task ApplyFilterAsync(ExpenseFilter filter) => LoadAsync(new ExpenseQuery(filter));
+
+    private Task GoToPageAsync(int page) => LoadAsync(_query with { Page = page });
+
+    private Task LoadAsync(ExpenseQuery query) => RunAsync(async cancellationToken =>
+    {
+        _notice = null;
+        _page = await Api.GetExpensesAsync(query, cancellationToken);
+        _query = query;
+    });
+
+    private Task ChangeCategoryAsync(Expense expense, string? category)
+    {
+        if (string.IsNullOrEmpty(category) || category == expense.Category)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunAsync(async cancellationToken =>
+        {
+            _notice = null;
+            var updated = await Api.UpdateCategoryAsync(expense.Id, category, cancellationToken);
+            ReplaceInPage(updated);
+            _notice = $"\"{updated.Description}\" is now {updated.Category}.";
+        });
+    }
+
+    private void ReplaceInPage(Expense updated) =>
+        _page = _page! with { Items = [.. _page.Items.Select(item => item.Id == updated.Id ? updated : item)] };
+}

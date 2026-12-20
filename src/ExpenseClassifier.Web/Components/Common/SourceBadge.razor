@@ -1,0 +1,22 @@
+<span class="badge source-badge @CssClass" title="@Tooltip">@Label</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public ClassificationSource Source { get; set; }
+
+    private string Label => Source switch
+    {
+        ClassificationSource.Ai => "AI",
+        ClassificationSource.Manual => "Manual",
+        _ => "Fallback",
+    };
+
+    private string CssClass => $"source-{Source.ToString().ToLowerInvariant()}";
+
+    private string Tooltip => Source switch
+    {
+        ClassificationSource.Ai => "Category assigned by the AI model",
+        ClassificationSource.Manual => "Category corrected manually",
+        _ => "The AI could not classify this expense",
+    };
+}

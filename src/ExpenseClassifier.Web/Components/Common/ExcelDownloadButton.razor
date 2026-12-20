@@ -1,0 +1,19 @@
+@inherits ApiComponentBase
+@inject IJSRuntime JS
+
+<button type="button" class="btn btn-secondary" disabled="@IsBusy" @onclick="DownloadAsync">
+    @(IsBusy ? "Generating..." : "⇩ Export to Excel")
+</button>
+<ErrorBanner Error="Error" />
+
+@code {
+    [Parameter]
+    public ExpenseFilter Filter { get; set; } = ExpenseFilter.None;
+
+    private Task DownloadAsync() => RunAsync(async cancellationToken =>
+    {
+        var file = await Api.ExportAsync(Filter, cancellationToken);
+        using var stream = new DotNetStreamReference(new MemoryStream(file.Content));
+        await JS.InvokeVoidAsync("expenseClassifier.downloadFile", cancellationToken, file.FileName, stream);
+    });
+}

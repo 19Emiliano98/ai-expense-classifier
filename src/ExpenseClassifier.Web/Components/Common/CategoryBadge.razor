@@ -1,0 +1,6 @@
+<span class="badge category-badge @CategoryStyle.CssClassFor(Category)">@Category</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Category { get; set; } = string.Empty;
+}

@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: src/ExpenseClassifier.Api/Dockerfile
     ports:
-      - "8080:8080"
+      - "${API_PORT:-8080}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Database__ConnectionString: Server=mysql;Port=3306;Database=expense_classifier;User=expense_app;Password=${MYSQL_PASSWORD:-expense_app};AllowPublicKeyRetrieval=True
@@ -21,6 +21,19 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  web:
+    build:
+      context: .
+      dockerfile: src/ExpenseClassifier.Web/Dockerfile
+    ports:
+      - "${WEB_PORT:-8081}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Api__BaseUrl: http://api:8080/
+    depends_on:
+      - api
+    restart: unless-stopped
+
   mysql:
     image: mysql:8.4
     environment:
@@ -29,7 +42,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-expense_app}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
     ports:
-      - "3307:3306"
+      - "${MYSQL_PORT:-3307}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -42,7 +55,7 @@ services:
   ollama:
     image: ollama/ollama:latest
     ports:
-      - "11434:11434"
+      - "${OLLAMA_PORT:-11434}:11434"
     volumes:
       - ollama-data:/root/.ollama
     healthcheck:
@@ -55,7 +68,9 @@ services:
     image: ollama/ollama:latest
     environment:
       OLLAMA_HOST: http://ollama:11434
-    command: ["pull", "${OLLAMA_MODEL:-llama3.2}"]
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama show \"$$OLLAMA_MODEL\" > /dev/null 2>&1 || ollama pull \"$$OLLAMA_MODEL\""]
     depends_on:
       ollama:
         condition: service_healthy

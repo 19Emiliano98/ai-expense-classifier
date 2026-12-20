@@ -1,0 +1,60 @@
+@page "/import"
+@inherits ApiComponentBase
+
+<PageTitle>Import · Expense Classifier</PageTitle>
+
+<PageHeader Title="Import expenses"
+            Subtitle="Upload a CSV with Date, Description and Amount columns. Every valid row is classified by the AI model." />
+
+<section class="card upload-card">
+    <label class="file-drop @(_selectedFile is null ? string.Empty : "has-file")">
+        <InputFile OnChange="SelectFile" accept=".csv" disabled="@IsBusy" />
+        <span class="file-drop-title">@(_selectedFile?.Name ?? "Choose a CSV file")</span>
+        <span class="file-drop-hint">
+            @(_selectedFile is null ? $"Up to {Display.FileSize(MaxFileSize)}. Try samples/expenses.csv." : Display.FileSize(_selectedFile.Size))
+        </span>
+    </label>
+    <button type="button" class="btn btn-primary" disabled="@(!CanImport)" @onclick="ImportAsync">
+        Import and classify
+    </button>
+</section>
+
+@if (IsBusy)
+{
+    <LoadingPanel Message="Classifying expenses with AI. A local model can take up to a minute..." />
+}
+
+<ErrorBanner Error="Error" />
+
+@if (_result is not null)
+{
+    <ImportResultView Result="_result" />
+}
+
+@code {
+    private const long MaxFileSize = 5 * 1024 * 1024;
+
+    private IBrowserFile? _selectedFile;
+    private ImportResult? _result;
+
+    private bool CanImport => _selectedFile is not null && !IsBusy;
+
+    private void SelectFile(InputFileChangeEventArgs args)
+    {
+        _selectedFile = args.File;
+        _result = null;
+    }
+
+    private Task ImportAsync() => RunAsync(async cancellationToken =>
+    {
+        var file = _selectedFile!;
+        using var content = new MemoryStream();
+        await using (var upload = file.OpenReadStream(MaxFileSize, cancellationToken))
+        {
+            await upload.CopyToAsync(content, cancellationToken);
+        }
+
+        content.Position = 0;
+        _result = await Api.ImportAsync(content, file.Name, cancellationToken);
+    });
+}
